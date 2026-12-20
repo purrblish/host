@@ -1,0 +1,4 @@
+.env
+dev_root/
+dev_sources/
+target/
