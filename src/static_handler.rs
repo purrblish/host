@@ -1,10 +1,6 @@
 mod accept_encoding;
 
-use std::{
-    fs::File,
-    io::ErrorKind,
-    path::{Path, PathBuf},
-};
+use std::{fs::File, io::ErrorKind, path::Path};
 
 use futures_util::StreamExt;
 use http_body_util::{StreamBody, combinators::BoxBody};
@@ -67,7 +63,19 @@ fn respond(
     host_root: &Path,
     rel_path: &str,
 ) -> Result<Response<ResponseBody>, RequestError> {
-    let live = live_dir(host_root)?;
+    let config = SiteConfig::load_blocking(host_root)?;
+    if !config.enable_serve {
+        return Err(RequestError::NotFound);
+    }
+    if let Some(domain_redirect) = config.domain_redirect {
+        let rule = domain_redirect.rule();
+        let location = rule
+            .destination_for(&redirects::clean_path(rel_path))
+            .unwrap_or_else(|| rule.destination.clone());
+        return redirect_keeping_query(req, rule.status(), location);
+    }
+
+    let live = host_root.join(LIVE_DIR);
     match serve(req, &live, rel_path, StatusCode::OK) {
         Err(RequestError::NotFound) => {}
         served => return served,
@@ -85,13 +93,22 @@ fn respond(
             Some(path) => format!("{site_root}/{}", path.trim_start_matches('/')),
             None => destination,
         };
-        // the query tags along, unless the destination has other plans. not that
-        // this is ever used anywhere on our end, but...
-        let query = req.uri().query().filter(|_| !location.contains(['?', '#']));
-        return redirect(status, location, query);
+        return redirect_keeping_query(req, status, location);
     }
 
     serve(req, &live, NOT_FOUND_PAGE, StatusCode::NOT_FOUND)
+}
+
+/// A redirect for a rule of the site. The query tags along, unless the
+/// destination has other plans. not that this is ever used anywhere on our
+/// end, but...
+fn redirect_keeping_query(
+    req: &Request<Incoming>,
+    status: StatusCode,
+    location: String,
+) -> Result<Response<ResponseBody>, RequestError> {
+    let query = req.uri().query().filter(|_| !location.contains(['?', '#']));
+    redirect(status, location, query)
 }
 
 fn redirect(
@@ -107,14 +124,6 @@ fn redirect(
         .header(header::LOCATION, location)
         .body(empty_body())
         .map_err(|err| RequestError::Internal(format!("broken redirect: {err}")))
-}
-
-/// The directory with the content of a site, if it is being served.
-fn live_dir(host_root: &Path) -> Result<PathBuf, RequestError> {
-    if !SiteConfig::load_blocking(host_root)?.enable_serve {
-        return Err(RequestError::NotFound);
-    }
-    Ok(host_root.join(LIVE_DIR))
 }
 
 /// Answers with the file at `rel_path` in the `live` directory, using the

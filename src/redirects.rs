@@ -96,15 +96,20 @@ pub fn find(live: &Path, rel_path: &str) -> Option<(StatusCode, String)> {
         .inspect_err(|err| error!("invalid redirects {}: {err}", stored.display()))
         .ok()?;
 
-    // the same path can be written with more slashes than it needs.
-    let path = rel_path
-        .split('/')
-        .filter(|segment| !segment.is_empty())
-        .collect::<Vec<_>>()
-        .join("/");
+    let path = clean_path(rel_path);
     redirects
         .iter()
         .find_map(|rule| Some((rule.status(), rule.destination_for(&path)?)))
+}
+
+/// The path to match rules against: the same path can be written with more
+/// slashes than it needs.
+pub fn clean_path(rel_path: &str) -> String {
+    rel_path
+        .split('/')
+        .filter(|segment| !segment.is_empty())
+        .collect::<Vec<_>>()
+        .join("/")
 }
 
 #[cfg(test)]
