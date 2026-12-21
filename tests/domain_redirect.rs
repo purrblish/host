@@ -31,6 +31,14 @@ async fn splat_keeps_the_path() {
         to(StatusCode::MOVED_PERMANENTLY, "https://new.example.com/")
     );
     assert_eq!(
+        location("/de/").await,
+        to(StatusCode::MOVED_PERMANENTLY, "https://new.example.com/de/")
+    );
+    assert_eq!(
+        location("/de").await,
+        to(StatusCode::MOVED_PERMANENTLY, "https://new.example.com/de")
+    );
+    assert_eq!(
         location("/blog//2024/caf%C3%A9?ref=mail").await,
         to(
             StatusCode::MOVED_PERMANENTLY,

@@ -69,8 +69,14 @@ fn respond(
     }
     if let Some(domain_redirect) = config.domain_redirect {
         let rule = domain_redirect.rule();
+        // `/de/` and `/de` can be different pages on the destination, so the
+        // trailing slash survives the cleanup.
+        let mut path = redirects::clean_path(rel_path);
+        if rel_path.ends_with('/') && !path.is_empty() {
+            path.push('/');
+        }
         let location = rule
-            .destination_for(&redirects::clean_path(rel_path))
+            .destination_for(&path)
             .unwrap_or_else(|| rule.destination.clone());
         return redirect_keeping_query(req, rule.status(), location);
     }
