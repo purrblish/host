@@ -14,7 +14,7 @@ pub fn content_type_for_extension(ext: &str) -> Option<&'static str> {
         "xml" => "text/xml",
         "gif" => "image/gif",
         "jpeg" | "jpg" => "image/jpeg",
-        "js" => "application/javascript",
+        "js" => "text/javascript",
         "atom" => "application/atom+xml",
         "rss" => "application/rss+xml",
 
@@ -108,7 +108,7 @@ pub fn content_type_for_extension(ext: &str) -> Option<&'static str> {
         "gz" | "tgz" => "application/gzip",
         "jsonld" => "application/ld+json",
         "md" => "text/markdown",
-        "mjs" => "application/javascript",
+        "mjs" => "text/javascript",
         "otf" => "font/otf",
         "tar" => "application/x-tar",
         "text" => "text/plain",
