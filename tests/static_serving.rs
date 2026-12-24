@@ -141,7 +141,7 @@ async fn directory_without_trailing_slash_redirects() {
         .await;
 
     let location = async |path: &str| server.location(path).await;
-    let moved = |to: &str| (StatusCode::MOVED_PERMANENTLY, Some(to.to_owned()));
+    let moved = |to: &str| (StatusCode::FOUND, Some(to.to_owned()));
 
     assert_eq!(
         location("/redir.example.com/blog").await,

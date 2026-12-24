@@ -215,7 +215,7 @@ fn response(status: StatusCode, headers: HeaderMap, body: ResponseBody) -> Respo
 /// Sends the client to the same URL with a slash at the end of the path.
 fn redirect_to_directory(uri: &Uri) -> Result<Response<ResponseBody>, RequestError> {
     let location = format!("/{}/", uri.path().trim_start_matches('/'));
-    redirect(StatusCode::MOVED_PERMANENTLY, location, uri.query())
+    redirect(StatusCode::FOUND, location, uri.query())
 }
 
 struct Variant {
