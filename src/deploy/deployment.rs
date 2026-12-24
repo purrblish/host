@@ -224,17 +224,6 @@ impl Deployment {
             }
         }
 
-        let has_variant = |extension| {
-            let variant = relative.with_added_extension(extension);
-            self.state.files.contains_key(&variant)
-        };
-
-        let alternate_encodings: Vec<String> = ENCODINGS
-            .iter()
-            .filter(|(_, extension)| has_variant(extension))
-            .map(|(coding, _)| coding.to_string())
-            .collect();
-
         // without a `cache-control`, browsers guess how long a file stays
         // fresh from its age, and keep showing the old one after a deploy.
         // checking back with us every time is cheap, thanks to the etag. this
@@ -251,6 +240,17 @@ impl Deployment {
         headers
             .entry("last-modified".to_owned())
             .or_insert_with(|| httpdate::fmt_http_date(file.modified.into()));
+
+        let has_variant = |extension| {
+            let variant = relative.with_added_extension(extension);
+            self.state.files.contains_key(&variant)
+        };
+
+        let alternate_encodings: Vec<String> = ENCODINGS
+            .iter()
+            .filter(|(_, extension)| has_variant(extension))
+            .map(|(coding, _)| coding.to_string())
+            .collect();
 
         // which file gets sent depends on what the client accepts, and caches
         // need to know that. this one joins what the user has set, instead of
