@@ -161,7 +161,7 @@ fn serve(
     }
 
     let meta = load_purrmeta(&path).unwrap_or_default();
-    let (file, content_encoding) = open(req.headers(), &path, &meta)?;
+    let (file, variant) = open(req.headers(), &path, &meta)?;
     let file_meta = file
         .metadata()
         .map_err(|err| RequestError::Io("stat file", err))?;
@@ -173,6 +173,14 @@ fn serve(
     // is left for us depends on the request.
     let mut headers = HeaderMap::try_from(&meta.headers)
         .map_err(|err| RequestError::Internal(format!("broken headers: {err}")))?;
+
+    // a variant has other bytes than the file it stands in for, so it is
+    // validated with an `ETag` of its own. the rest of the headers are shared,
+    // because it'd be a bit of a pain to users otherwise.
+    let content_encoding = variant.map(|variant| {
+        headers.insert(header::ETAG, variant.etag);
+        variant.encoding
+    });
 
     // early bail for valid requests with current cache tags.
     if status == StatusCode::OK && etag_matches(req.headers(), headers.get(header::ETAG)) {
@@ -210,21 +218,32 @@ fn redirect_to_directory(uri: &Uri) -> Result<Response<ResponseBody>, RequestErr
     redirect(StatusCode::MOVED_PERMANENTLY, location, uri.query())
 }
 
+struct Variant {
+    encoding: &'static str,
+    etag: HeaderValue,
+}
+
 /// Opens the file to send for `path`: a precompressed variant if the file
-/// was deployed with one the client accepts (returned with its
-/// content-coding), the file itself otherwise.
+/// was deployed with one the client accepts, the file itself otherwise.
 fn open(
     request_headers: &HeaderMap,
     path: &Path,
     meta: &PurrMeta,
-) -> Result<(File, Option<&'static str>), RequestError> {
+) -> Result<(File, Option<Variant>), RequestError> {
     let variant = request_headers
         .get(header::ACCEPT_ENCODING)
         .and_then(|accepted| choose_encoding(accepted.to_str().ok()?, &meta.alternate_encodings));
-    if let Some((encoding, extension)) = variant
-        && let Ok(file) = File::open(path.with_added_extension(extension))
-    {
-        return Ok((file, Some(encoding)));
+    if let Some((encoding, extension)) = variant {
+        let variant_path = path.with_added_extension(extension);
+        // a variant that can't be told apart from the file it stands in for
+        // would poison caches, so without an `ETag` it does not get served.
+        let etag = load_purrmeta(&variant_path)
+            .and_then(|meta| HeaderValue::try_from(meta.headers.get("etag")?).ok());
+        if let Some(etag) = etag
+            && let Ok(file) = File::open(&variant_path)
+        {
+            return Ok((file, Some(Variant { encoding, etag })));
+        }
     }
 
     match File::open(path) {
