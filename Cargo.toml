@@ -1,5 +1,6 @@
 [package]
 authors = ["Sky Schubert <sky@overengineer.dev>"]
+description = "Purrblish is a somewhat flexible, somewhat opinionated, somewhat minimal webserver designed to host your favorite static websites."
 edition = "2024"
 homepage = "https://purrblish.com/"
 license = "Apache-2.0"
