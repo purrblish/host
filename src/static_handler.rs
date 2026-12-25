@@ -67,7 +67,7 @@ fn respond(
     if !config.enable_serve {
         return Err(RequestError::NotFound);
     }
-    if let Some(domain_redirect) = config.domain_redirect {
+    if let Some(domain_redirect) = config.site_redirect {
         let rule = domain_redirect.rule();
         // `/de/` and `/de` can be different pages on the destination, so the
         // trailing slash survives the cleanup.

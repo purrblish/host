@@ -6,10 +6,10 @@ use support::TestServer;
 
 const HOST: &str = "old.example.com";
 
-fn server_redirecting(server: &TestServer, domain_redirect: &str) {
+fn server_redirecting(server: &TestServer, site_redirect: &str) {
     server.configure_site(
         HOST,
-        &format!(r#"{{ "enable_serve": true, "domain_redirect": {domain_redirect} }}"#),
+        &format!(r#"{{ "enable_serve": true, "site_redirect": {site_redirect} }}"#),
     );
 }
 
@@ -84,7 +84,7 @@ async fn a_site_that_is_off_does_not_redirect() {
     let server = TestServer::start().await;
     server.configure_site(
         HOST,
-        r#"{ "domain_redirect": { "destination": "https://new.example.com/" } }"#,
+        r#"{ "site_redirect": { "destination": "https://new.example.com/" } }"#,
     );
 
     let (status, location) = server.location(&format!("/{HOST}/")).await;

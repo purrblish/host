@@ -29,12 +29,12 @@ pub struct SiteConfig {
 
     /// Turns the whole site into a redirect to another domain. If set, every
     /// request is answered with it, and the site's content is never looked at.
-    pub domain_redirect: Option<DomainRedirect>,
+    pub site_redirect: Option<SiteRedirect>,
 }
 
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
-pub struct DomainRedirect {
+pub struct SiteRedirect {
     /// An http(s) URL. `:splat` in it is replaced with the request's path,
     /// without the leading slash.
     pub destination: String,
@@ -47,7 +47,7 @@ fn default_code() -> u16 {
     302
 }
 
-impl DomainRedirect {
+impl SiteRedirect {
     pub fn rule(&self) -> Redirect {
         Redirect {
             source: "/*".into(),
@@ -60,7 +60,7 @@ impl DomainRedirect {
         let destination = &self.destination;
         ensure!(
             destination.starts_with("http://") || destination.starts_with("https://"),
-            "domain_redirect destination {destination:?} has to be an http(s) URL"
+            "site_redirect destination {destination:?} has to be an http(s) URL"
         );
         self.rule().validate()
     }
@@ -84,8 +84,8 @@ impl SiteConfig {
                     RequestError::Internal(format!("invalid site config {}: {err}", path.display()))
                 };
                 let config: Self = serde_json::from_slice(&bytes).map_err(|err| invalid(&err))?;
-                if let Some(domain_redirect) = &config.domain_redirect {
-                    domain_redirect.validate().map_err(|err| invalid(&err))?;
+                if let Some(site_redirect) = &config.site_redirect {
+                    site_redirect.validate().map_err(|err| invalid(&err))?;
                 }
                 Ok(config)
             }
@@ -105,9 +105,9 @@ mod tests {
         for broken in [
             "not json",
             r#"{"enable_serv": true}"#,
-            r#"{"domain_redirect": {"destination": "/elsewhere"}}"#,
-            r#"{"domain_redirect": {"destination": "https://example.com/", "code": 200}}"#,
-            r#"{"domain_redirect": {"destination": "https://example.com/", "kode": 301}}"#,
+            r#"{"site_redirect": {"destination": "/elsewhere"}}"#,
+            r#"{"site_redirect": {"destination": "https://example.com/", "code": 200}}"#,
+            r#"{"site_redirect": {"destination": "https://example.com/", "kode": 301}}"#,
         ] {
             std::fs::write(dir.path().join(SITE_CONFIG_FILE), broken).unwrap();
             assert!(SiteConfig::load(dir.path()).await.is_err(), "{broken}");
@@ -115,15 +115,15 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn domain_redirect_is_optional() {
+    async fn site_redirect_is_optional() {
         let dir = tempfile::tempdir().unwrap();
-        let config = r#"{"domain_redirect": {"destination": "https://example.com/:splat"}}"#;
+        let config = r#"{"site_redirect": {"destination": "https://example.com/:splat"}}"#;
         std::fs::write(dir.path().join(SITE_CONFIG_FILE), config).unwrap();
-        let redirect = SiteConfig::load(dir.path()).await.unwrap().domain_redirect;
+        let redirect = SiteConfig::load(dir.path()).await.unwrap().site_redirect;
         assert_eq!(redirect.unwrap().code, 302);
 
         std::fs::write(dir.path().join(SITE_CONFIG_FILE), "{}").unwrap();
-        let redirect = SiteConfig::load(dir.path()).await.unwrap().domain_redirect;
+        let redirect = SiteConfig::load(dir.path()).await.unwrap().site_redirect;
         assert!(redirect.is_none());
     }
 }
